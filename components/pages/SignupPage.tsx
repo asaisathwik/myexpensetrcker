@@ -5,14 +5,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { getFirebaseAuth } from "@/services/firebase";
+import { joinGroupFromInvite } from "@/services/groups";
 import { ensureUserDocument } from "@/services/users";
 import { useAuth } from "@/hooks/useAuth";
 
-export function SignupPage() {
+export function SignupPage({ joinGroupId }: { joinGroupId?: string }) {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -50,8 +54,21 @@ export function SignupPage() {
             onSubmit={async (e) => {
               e.preventDefault();
               setError(null);
+              if (!name.trim()) {
+                setError("Please enter your name.");
+                return;
+              }
               if (password.length < 6) {
                 setError("Use at least 6 characters for the password.");
+                return;
+              }
+              if (password !== confirmPassword) {
+                setError("Password and confirm password do not match.");
+                return;
+              }
+              const normalized = mobile.replace(/\D/g, "");
+              if (normalized.length < 10) {
+                setError("Enter a valid mobile number.");
                 return;
               }
               setSubmitting(true);
@@ -62,7 +79,15 @@ export function SignupPage() {
                   email.trim(),
                   password
                 );
-                await ensureUserDocument(cred.user.uid, cred.user.email ?? email.trim());
+                await ensureUserDocument(
+                  cred.user.uid,
+                  cred.user.email ?? email.trim(),
+                  normalized,
+                  name.trim()
+                );
+                if (joinGroupId) {
+                  await joinGroupFromInvite(joinGroupId, cred.user.uid);
+                }
                 router.replace("/dashboard");
               } catch {
                 setError("Could not create account. Email may already be in use.");
@@ -71,6 +96,23 @@ export function SignupPage() {
               }
             }}
           >
+            <div>
+              <label
+                htmlFor="signup-name"
+                className="block text-sm font-semibold text-heading"
+              >
+                Name
+              </label>
+              <input
+                id="signup-name"
+                type="text"
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-line bg-fill px-4 py-3 text-foreground outline-none transition-colors focus:border-line-strong focus:ring-2 focus:ring-heading/15"
+              />
+            </div>
             <div>
               <label
                 htmlFor="signup-email"
@@ -85,6 +127,24 @@ export function SignupPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-line bg-fill px-4 py-3 text-foreground outline-none transition-colors focus:border-line-strong focus:ring-2 focus:ring-heading/15"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="signup-mobile"
+                className="block text-sm font-semibold text-heading"
+              >
+                Mobile number
+              </label>
+              <input
+                id="signup-mobile"
+                type="tel"
+                autoComplete="tel"
+                required
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
+                placeholder="9876543210"
                 className="mt-2 w-full rounded-xl border border-line bg-fill px-4 py-3 text-foreground outline-none transition-colors focus:border-line-strong focus:ring-2 focus:ring-heading/15"
               />
             </div>
@@ -105,6 +165,23 @@ export function SignupPage() {
                 className="mt-2 w-full rounded-xl border border-line bg-fill px-4 py-3 text-foreground outline-none transition-colors focus:border-line-strong focus:ring-2 focus:ring-heading/15"
               />
             </div>
+            <div>
+              <label
+                htmlFor="signup-confirm-password"
+                className="block text-sm font-semibold text-heading"
+              >
+                Confirm password
+              </label>
+              <input
+                id="signup-confirm-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-line bg-fill px-4 py-3 text-foreground outline-none transition-colors focus:border-line-strong focus:ring-2 focus:ring-heading/15"
+              />
+            </div>
             {error ? (
               <p className="text-sm text-red-600" role="alert">
                 {error}
@@ -121,7 +198,7 @@ export function SignupPage() {
           <p className="mt-6 text-center text-sm text-muted">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={joinGroupId ? `/login?joinGroup=${joinGroupId}` : "/login"}
               className="font-bold text-heading underline-offset-4 hover:underline"
             >
               Sign in

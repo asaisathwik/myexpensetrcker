@@ -7,7 +7,7 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { getFirebaseAuth } from "@/services/firebase";
 import { useAuth } from "@/hooks/useAuth";
 
-export function LoginPage() {
+export function LoginPage({ joinGroupId }: { joinGroupId?: string }) {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [email, setEmail] = useState("");
@@ -111,7 +111,7 @@ export function LoginPage() {
           <p className="mt-6 text-center text-sm text-muted">
             No account?{" "}
             <Link
-              href="/signup"
+              href={joinGroupId ? `/signup?joinGroup=${joinGroupId}` : "/signup"}
               className="font-bold text-heading underline-offset-4 hover:underline"
             >
               Create one
